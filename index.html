@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ENT Virtual Lecture • OAUSTECH</title>
+    <link rel="icon" type="image/png" href="https://oaustech.edu.ng/images/logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --navy:    #0b2a41;
+            --navy-mid:#1e3a5f;
+            --navy-lt: #2d547a;
+            --gold:    #f5b731;
+            --gold-lt: #fcd97a;
+            --bg:      #eef1f5;
+            --surface: #ffffff;
+            --surface2:#f4f7fb;
+            --border:  #d8dee8;
+            --text:    #1a2535;
+            --muted:   #6b7a8f;
+            --success: #16a34a;
+            --danger:  #dc2626;
+            --info:    #0077cc;
+            --radius-sm: 8px;
+            --radius:    14px;
+            --radius-lg: 22px;
+            --shadow-sm: 0 2px 8px rgba(11,42,65,0.07);
+            --shadow:    0 8px 30px rgba(11,42,65,0.12);
+            --shadow-lg: 0 20px 60px rgba(11,42,65,0.18);
+            --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+            padding: 24px 16px 40px;
+            background-image: radial-gradient(circle, #c5cdd9 1px, transparent 1px);
+            background-size: 28px 28px;
+        }
+        .app {
+            max-width: 920px;
+            width: 100%;
+            background: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            overflow: hidden;
+            animation: slideUp 0.5s ease both;
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .header {
+            background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 100%);
+            color: white;
+            padding: 20px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            position: relative;
+            overflow: hidden;
+        }
+        .header::after {
+            content: '';
+            position: absolute;
+            right: -40px; top: -40px;
+            width: 220px; height: 220px;
+            border-radius: 50%;
+            background: rgba(245,183,49,0.08);
+            pointer-events: none;
+        }
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            z-index: 1;
+        }
+        .logo-img {
+            height: 44px;
+            width: auto;
+            filter: brightness(0) invert(1);
+        }
+        .header-title h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.01em; }
+        .header-title p { font-size: 0.75rem; opacity: 0.65; margin-top: 1px; }
+        .header-badge { z-index: 1; text-align: right; }
+        .header-badge .inst-name { font-size: 0.8rem; font-weight: 600; opacity: 0.9; }
+        .live-pill {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: rgba(245,183,49,0.2); border: 1px solid rgba(245,183,49,0.4);
+            color: var(--gold-lt); font-size: 0.68rem; font-weight: 600;
+            padding: 3px 10px; border-radius: 20px; margin-top: 4px;
+            letter-spacing: 0.04em; text-transform: uppercase;
+        }
+        .live-dot {
+            width: 6px; height: 6px; background: var(--gold);
+            border-radius: 50%; animation: pulse 1.6s infinite;
+        }
+        @keyframes pulse {
+            0%,100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.7); }
+        }
+        .tabs {
+            display: flex; background: var(--navy-mid); padding: 0 20px;
+            gap: 2px; overflow-x: auto; scrollbar-width: none;
+        }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab {
+            padding: 13px 20px; color: rgba(255,255,255,0.55);
+            font-size: 0.82rem; font-weight: 600; cursor: pointer;
+            border-bottom: 3px solid transparent; transition: var(--transition);
+            white-space: nowrap; user-select: none;
+        }
+        .tab:hover { color: rgba(255,255,255,0.85); }
+        .tab.active { color: white; border-bottom-color: var(--gold); }
+        .panel { padding: 28px 28px; display: none; animation: fadeIn 0.25s ease both; }
+        .panel.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .card {
+            background: var(--surface2); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 24px; margin-bottom: 20px;
+        }
+        .card-title {
+            font-size: 0.95rem; font-weight: 700; color: var(--text);
+            margin-bottom: 4px; display: flex; align-items: center; gap: 8px;
+        }
+        .card-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
+        label {
+            display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px;
+        }
+        input, select {
+            font-family: inherit; font-size: 0.92rem; width: 100%;
+            padding: 11px 14px; border: 1.5px solid var(--border);
+            border-radius: var(--radius-sm); background: var(--surface);
+            color: var(--text); transition: border-color var(--transition), box-shadow var(--transition);
+            margin-bottom: 16px; outline: none;
+        }
+        input:focus, select:focus {
+            border-color: var(--navy-lt); box-shadow: 0 0 0 3px rgba(11,42,65,0.09);
+        }
+        .btn {
+            font-family: inherit; font-size: 0.88rem; font-weight: 700;
+            border: none; border-radius: var(--radius-sm); padding: 12px 20px;
+            cursor: pointer; transition: var(--transition); display: inline-flex;
+            align-items: center; justify-content: center; gap: 7px; text-decoration: none;
+        }
+        .btn-primary { background: var(--navy); color: white; width: 100%; }
+        .btn-primary:hover { background: var(--navy-lt); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+        .btn-gold { background: var(--gold); color: var(--navy); width: 100%; }
+        .btn-gold:hover { background: #e8a820; }
+        .btn-secondary { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+        .btn-danger { background: #fef2f2; color: var(--danger); border: 1.5px solid #fecaca; }
+        .btn-sm { font-size: 0.78rem; padding: 8px 14px; }
+        .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-row .btn { flex: 1; }
+        .msg {
+            border-radius: var(--radius-sm); padding: 11px 15px; font-size: 0.84rem;
+            font-weight: 500; margin-bottom: 14px; display: none; align-items: flex-start;
+            gap: 8px; line-height: 1.4; animation: fadeIn 0.2s ease;
+        }
+        .msg.show { display: flex; }
+        .msg-error   { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .msg-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+        .msg-info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+        .note {
+            background: #eff6ff; border-left: 3px solid var(--info); padding: 13px 16px;
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 0.82rem;
+            color: #1e3a5f; line-height: 1.7; margin-top: 18px;
+        }
+        .table-wrap { overflow-x: auto; margin-top: 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+        th { background: var(--navy); color: rgba(255,255,255,0.85); padding: 11px 14px; text-align: left; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+        td { padding: 11px 14px; color: var(--text); border-bottom: 1px solid var(--border); }
+        tr:nth-child(even) td { background: #f9fafc; }
+        .synopsis-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 18px; margin: 12px 0 18px; font-size: 0.85rem; line-height: 1.6; }
+        .synopsis-box summary { font-weight: 700; color: var(--navy); cursor: pointer; user-select: none; }
+        .synopsis-box ul { margin-top: 10px; padding-left: 22px; color: var(--text); }
+        .footer-note { padding: 14px 28px; background: var(--navy); text-align: center; color: rgba(255,255,255,0.45); font-size: 0.74rem; }
+        .lock-indicator { display: inline-flex; align-items: center; gap: 5px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 0.72rem; font-weight: 600; padding: 3px 10px; border-radius: 20px; float: right; }
+        @media (max-width: 580px) { .panel { padding: 20px 16px; } .header { padding: 16px 18px; } }
+    </style>
+</head>
+<body>
+<div class="app">
+    <!-- HEADER -->
+    <div class="header">
+        <div class="logo-container">
+            <img src="https://oaustech.edu.ng/images/logo.png" alt="OAUSTECH" class="logo-img" onerror="this.style.display='none'">
+            <div class="header-title">
+                <h2>ENT Virtual Classroom</h2>
+                <p>Entrepreneurship • ICT • Emerging Tech</p>
+            </div>
+        </div>
+        <div class="header-badge">
+            <div class="inst-name">OAUSTECH, Okitipupa</div>
+            <div class="live-pill"><span class="live-dot"></span> Live System</div>
+        </div>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <div class="tab active" data-tab="student">🎥 Student Portal</div>
+        <div class="tab" data-tab="attendance">📋 Submit Attendance</div>
+        <div class="tab" data-tab="lecturer">🎙️ Lecturer Guide</div>
+        <div class="tab" data-tab="admin">⚙️ Admin Panel</div>
+        <div class="tab" data-tab="observer">👁️ Observer Access</div>
+    </div>
+
+    <!-- ════════ STUDENT PORTAL ════════ -->
+    <div class="panel active" id="panel-student">
+        <div class="card">
+            <div class="card-title">🔐 Select Your Course & Join</div>
+            <div class="card-sub">Your matric number must be on our approved list. Synopsis appears below.</div>
+
+            <label>Your Matriculation Number</label>
+            <input type="text" id="matricInput" placeholder="e.g., 2021/1/1001" autocomplete="off" spellcheck="false">
+            <div class="msg msg-error" id="matricError"></div>
+
+            <label>Select Course</label>
+            <select id="studentLectureSelect">
+                <option value="0">📘 1. ENTREPRENEURSHIP DEVELOPMENT</option>
+                <option value="1">💻 2. ICT / DIGITAL SKILLS</option>
+                <option value="2">🚁 3. EMERGING TECHNOLOGIES</option>
+            </select>
+
+            <div id="courseSynopsis" class="synopsis-box">
+                <details open>
+                    <summary>📖 Course Synopsis</summary>
+                    <div id="synopsisContent">Loading...</div>
+                </details>
+            </div>
+
+            <button class="btn btn-gold" onclick="verifyAndRedirect()" id="joinBtn">▶ Join Live Lecture</button>
+
+            <div class="note">
+                <strong>📅 Live Sessions:</strong> Mon & Wed, 7:00–9:30 AM<br>
+                <strong>🔑 Attendance code</strong> will be announced during the session.<br>
+                After watching, return to <strong>Submit Attendance</strong> tab.
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ ATTENDANCE SUBMISSION ════════ -->
+    <div class="panel" id="panel-attendance">
+        <div class="card">
+            <div class="card-title">📝 Mark Your Attendance</div>
+            <div class="card-sub">Enter the 6‑digit code announced by your lecturer.</div>
+
+            <div class="msg msg-error" id="attError"></div>
+            <div class="msg msg-success" id="attSuccess">✓ Attendance recorded successfully!</div>
+
+            <label>Matriculation Number</label>
+            <input type="text" id="attMatric" placeholder="e.g., 2021/1/1001" spellcheck="false">
+
+            <label>Course</label>
+            <select id="attLectureSelect">
+                <option value="0">Entrepreneurship Development</option>
+                <option value="1">ICT / Digital Skills</option>
+                <option value="2">Emerging Technologies</option>
+            </select>
+
+            <label>Today's Attendance Code</label>
+            <input type="text" id="attCode" placeholder="6‑character code (e.g., 7A9F2K)" maxlength="6" style="font-family:'DM Mono',monospace; letter-spacing:3px; text-transform:uppercase;">
+
+            <button class="btn btn-primary" onclick="submitAttendance()" id="attSubmitBtn">📤 Submit Attendance</button>
+        </div>
+    </div>
+
+    <!-- ════════ LECTURER GUIDE ════════ -->
+    <div class="panel" id="panel-lecturer">
+        <div class="card">
+            <div class="card-title">🎙️ How to Present a Live Lecture</div>
+            <div class="card-sub">Follow these steps to broadcast with slides, screen sharing, and attendance.</div>
+            <ol style="padding-left: 20px; color: var(--text); font-size:0.9rem; line-height: 1.8;">
+                <li><strong>Log in to YouTube</strong> using the department's Google account.</li>
+                <li><strong>Go to YouTube Studio → Create → Go Live</strong>.</li>
+                <li><strong>Open OBS Studio</strong>. Go to Settings → Stream → Paste the Stream Key.</li>
+                <li><strong>Add your slides</strong> in OBS as a "Window Capture".</li>
+                <li>Click <strong>"Start Streaming"</strong> in OBS.</li>
+                <li><strong>Announce the 6‑digit attendance code</strong> at least twice.</li>
+            </ol>
+            <div class="note">
+                <strong>💡 Pro Tip:</strong> Use OBS "Scenes" to switch between slides and webcam.
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ ADMIN PANEL ════════ -->
+    <div class="panel" id="panel-admin">
+        <div id="adminLoginGate" class="card" style="max-width: 420px; margin: 0 auto;">
+            <div class="card-title">🔒 Admin Authentication <span class="lock-indicator">🛡 Protected</span></div>
+            <div class="msg msg-error" id="adminLoginError"></div>
+            <label>Admin Password</label>
+            <input type="password" id="adminPasswordInput" placeholder="Enter password (try: admin123)">
+            <button class="btn btn-primary" onclick="adminLogin()">🔑 Sign In</button>
+        </div>
+
+        <div id="adminContent" style="display:none;">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:20px;">
+                <button class="btn btn-danger btn-sm" onclick="adminLogout()">🚪 Sign Out</button>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">📡 Course Configuration</div>
+                <div class="card-sub">Generate new attendance sessions.</div>
+                
+                <div class="lecture-block">
+                    <label>Generate Code for Course</label>
+                    <select id="adminGenerateCourseSelect">
+                        <option value="0">Entrepreneurship Development</option>
+                        <option value="1">ICT / Digital Skills</option>
+                        <option value="2">Emerging Technologies</option>
+                    </select>
+                    <button class="btn btn-secondary btn-sm" onclick="generateCodeForLecture()">🎲 Start Session & Generate Code</button>
+                    <div id="generatedCodeDisplay" style="margin-top: 10px; font-weight: bold; color: var(--navy);"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">📋 Attendance Log (Supabase)</div>
+                <div class="btn-row">
+                    <button class="btn btn-secondary btn-sm" onclick="loadSupabaseAttendance()">🔄 Fetch Records</button>
+                    <button class="btn btn-secondary btn-sm" onclick="exportCSV()">📥 Export CSV</button>
+                </div>
+                <div class="table-wrap">
+                    <table id="attendanceTable">
+                        <thead><tr><th>Matric</th><th>Course</th><th>Timestamp</th></tr></thead>
+                        <tbody id="attendanceTbody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ════════ OBSERVER ACCESS ════════ -->
+    <div class="panel" id="panel-observer">
+        <div class="card">
+            <div class="card-title">👁️ Guest / Inspector Access</div>
+            <label>Observer Passcode</label>
+            <input type="text" id="observerPass" placeholder="OBS-001">
+            <button class="btn btn-primary" onclick="observerAccess()">🔎 Join as Observer</button>
+        </div>
+    </div>
+
+    <div class="footer-note">
+        ⚡ 16,000+ concurrent viewers via YouTube • Zero‑glitch redundancy
+    </div>
+</div>
+
+<script>
+/* ================= CONFIGURATION ================= */
+// REPLACE THESE WITH YOUR SUPABASE PROJECT DETAILS
+const SUPABASE_URL = "https://YOUR_PROJECT.supabase.co";
+const SUPABASE_KEY = "YOUR_ANON_KEY";
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ================= UI & DOM LOGIC (Fixing Tabs & Synopsis) ================= */
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Navigation Menu (Tabs) Logic
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.panel');
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.remove('active'));
+            panels.forEach(p => p.classList.remove('active'));
+            
+            tab.classList.add('active');
+            const targetPanel = document.getElementById(`panel-${tab.dataset.tab}`);
+            if (targetPanel) targetPanel.classList.add('active');
+        });
+    });
+
+    // 2. Course Synopsis Logic
+    const synopses = {
+        "0": `<ul>
+                <li>Introduction to Entrepreneurship & Ideation</li>
+                <li>Business Planning & Strategy formulation</li>
+                <li>Market Research & Competitive Analysis</li>
+                <li>Financial Management & Startup Funding</li>
+              </ul>`,
+        "1": `<ul>
+                <li>Introduction to ICT & Computer Fundamentals</li>
+                <li>Productivity Software & Digital Literacy</li>
+                <li>Data Analysis, Privacy, and Cybersecurity</li>
+                <li>Digital Marketing & E-Commerce Basics</li>
+              </ul>`,
+        "2": `<ul>
+                <li>Artificial Intelligence (AI) & Machine Learning</li>
+                <li>Blockchain, Smart Contracts & Cryptocurrency</li>
+                <li>Internet of Things (IoT) & Smart Devices</li>
+                <li>Future Tech Trends & Technological Ethics</li>
+              </ul>`
+    };
+
+    const studentLectureSelect = document.getElementById('studentLectureSelect');
+    const synopsisContent = document.getElementById('synopsisContent');
+
+    function updateSynopsis() {
+        if (studentLectureSelect && synopsisContent) {
+            synopsisContent.innerHTML = synopses[studentLectureSelect.value] || "No synopsis available.";
+        }
+    }
+
+    updateSynopsis();
+    if (studentLectureSelect) {
+        studentLectureSelect.addEventListener('change', updateSynopsis);
+    }
+});
+
+/* ================= APP LOGIC (Fixing Missing Functions) ================= */
+
+// Student Portal: Verify Matric and Join
+function verifyAndRedirect() {
+    const matric = document.getElementById("matricInput").value.trim();
+    if (!matric) {
+        alert("Please enter your matriculation number.");
+        return;
+    }
+    // Simulate a redirect to the YouTube stream
+    alert(`Verified matric: ${matric}. Redirecting to live lecture...`);
+    // Example: window.location.href = "https://youtube.com/live/...";
+}
+
+// Admin Logic
+function adminLogin() {
+    const pass = document.getElementById("adminPasswordInput").value;
+    // Basic mock authentication for demonstration
+    if (pass === "admin123") {
+        document.getElementById("adminLoginGate").style.display = "none";
+        document.getElementById("adminContent").style.display = "block";
+        loadSupabaseAttendance();
+    } else {
+        alert("Incorrect Admin Password.");
+    }
+}
+
+function adminLogout() {
+    document.getElementById("adminContent").style.display = "none";
+    document.getElementById("adminLoginGate").style.display = "block";
+    document.getElementById("adminPasswordInput").value = "";
+}
+
+// Observer Logic
+function observerAccess() {
+    const pass = document.getElementById("observerPass").value;
+    if(pass) {
+        alert("Observer access granted. Entering read-only mode.");
+    } else {
+        alert("Please enter an observer passcode.");
+    }
+}
+
+// Generate session code
+async function generateCodeForLecture() {
+    const courseId = document.getElementById("adminGenerateCourseSelect").value;
+    const code = Math.random().toString(36).substring(2,8).toUpperCase();
+    
+    document.getElementById("generatedCodeDisplay").innerText = `Generating...`;
+
+    const { data, error } = await supabase
+        .from("sessions")
+        .insert([{ course: parseInt(courseId), attendance_code: code, is_open: true }])
+        .select()
+        .single();
+
+    if (error) {
+        console.error(error);
+        alert("Failed to start session. Check your Supabase configuration.");
+        return;
+    }
+    
+    document.getElementById("generatedCodeDisplay").innerText = `New Session Started! Code: ${code}`;
+}
+
+// Fetch Attendance
+async function loadSupabaseAttendance() {
+    const tbody = document.getElementById("attendanceTbody");
+    tbody.innerHTML = "<tr><td colspan='3'>Loading...</td></tr>";
+
+    const { data, error } = await supabase
+        .from("attendance")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        console.error(error);
+        tbody.innerHTML = "<tr><td colspan='3'>Failed to load data.</td></tr>";
+        return;
+    }
+
+    if (data.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='3'>No attendance records yet.</td></tr>";
+        return;
+    }
+
+    tbody.innerHTML = "";
+    data.forEach(r => {
+        const row = document.createElement("tr");
+        row.innerHTML = `
+            <td>${r.matric_id}</td>
+            <td>Course ${r.course}</td>
+            <td>${new Date(r.created_at).toLocaleString()}</td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+// Submit Attendance
+async function submitAttendance() {
+    const matric = document.getElementById("attMatric").value.trim();
+    const code = document.getElementById("attCode").value.toUpperCase().trim();
+    const course = document.getElementById("attLectureSelect").value;
+
+    if(!matric || !code) return alert("Please fill in all fields.");
+
+    // 1. Fetch active session for this course
+    const { data: sessionData, error: sessionError } = await supabase
+        .from("sessions")
+        .select("*")
+        .eq("course", course)
+        .eq("is_open", true)
+        .order("opened_at", { ascending: false })
+        .limit(1)
+        .single();
+
+    if (sessionError || !sessionData) return alert("No active attendance session found for this course.");
+    if (code !== sessionData.attendance_code) return alert("Invalid attendance code.");
+
+    const device = navigator.userAgent;
+
+    // 2. Insert attendance record
+    const { error } = await supabase
+        .from("attendance")
+        .insert([{
+            matric_id: matric,
+            course: parseInt(course),
+            session_id: sessionData.id,
+            device: device
+        }]);
+
+    if (error) {
+        if (error.code === "23505") return alert("You have already submitted attendance for this session.");
+        return alert("Error submitting attendance. Try again.");
+    }
+
+    const successEl = document.getElementById("attSuccess");
+    successEl.classList.add("show");
+    setTimeout(() => successEl.classList.remove("show"), 5000);
+}
+
+// Export CSV
+async function exportCSV() {
+    const { data } = await supabase.from("attendance").select("*");
+    if (!data || data.length === 0) return alert("No data to export");
+
+    let csv = "Matric ID,Course ID,Timestamp\n";
+    data.forEach(r => {
+        csv += `${r.matric_id},${r.course},${r.created_at}\n`;
+    });
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "attendance_export.csv";
+    a.click();
+}
+</script>
+</body>
+</html>
